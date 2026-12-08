@@ -1,6 +1,7 @@
 import json
 import logging
 import os
+from datetime import datetime, timezone
 
 import boto3
 from botocore.exceptions import ClientError
@@ -10,12 +11,18 @@ log = logging.getLogger("orders-worker")
 
 
 def log_event(event, **fields):
-    # One JSON object per line: easy for CloudWatch (and the AI triage) to read
-    log.info(json.dumps({"event": event, **fields}))
+    # One JSON object per line, always with a timestamp and the service name
+    record = {
+        "ts": datetime.now(timezone.utc).isoformat(),
+        "service": "orders-worker",
+        "event": event,
+        **fields,
+    }
+    log.info(json.dumps(record))
 
 
 def process_message(body, table):
-    """Save one order. Returns 'saved' or 'duplicate'. Raises on bad data."""
+    """Save one order. Returns ('saved' or 'duplicate', orderId). Raises on bad data."""
     order = json.loads(body)  # bad JSON raises an error on purpose
     if "orderId" not in order:
         raise ValueError("order has no orderId")
@@ -26,10 +33,10 @@ def process_message(body, table):
             Item=order,
             ConditionExpression="attribute_not_exists(orderId)",
         )
-        return "saved"
+        return "saved", order["orderId"]
     except ClientError as err:
         if err.response["Error"]["Code"] == "ConditionalCheckFailedException":
-            return "duplicate"
+            return "duplicate", order["orderId"]
         raise
 
 
@@ -39,17 +46,25 @@ def poll_once(sqs, queue_url, table):
         QueueUrl=queue_url,
         MaxNumberOfMessages=10,
         WaitTimeSeconds=5,  # long polling: fewer empty requests
+        AttributeNames=["ApproximateReceiveCount"],
     )
     for msg in resp.get("Messages", []):
+        attempt = int(msg.get("Attributes", {}).get("ApproximateReceiveCount", 1))
         try:
-            result = process_message(msg["Body"], table)
+            result, order_id = process_message(msg["Body"], table)
         except Exception as err:
             # Do NOT delete: SQS retries it, and after 3 tries it goes to the DLQ
-            log_event("order_failed", messageId=msg["MessageId"], error=str(err))
+            log_event(
+                "order_failed",
+                messageId=msg["MessageId"],
+                attempt=attempt,
+                errorType=type(err).__name__,
+                error=str(err),
+            )
             continue
 
         sqs.delete_message(QueueUrl=queue_url, ReceiptHandle=msg["ReceiptHandle"])
-        log_event("order_" + result, messageId=msg["MessageId"])
+        log_event("order_" + result, messageId=msg["MessageId"], orderId=order_id)
 
 
 def main():
