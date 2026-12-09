@@ -31,9 +31,7 @@ resource "aws_sqs_queue" "orders" {
 # Orders table. Provisioned 5/5 stays inside the always-free allowance.
 resource "aws_dynamodb_table" "orders" {
   name           = "orders"
-  billing_mode   = "PROVISIONED"
-  read_capacity  = 5
-  write_capacity = 5
+  billing_mode   = "PAY_PER_REQUEST"
   hash_key       = "orderId"
 
   attribute {
