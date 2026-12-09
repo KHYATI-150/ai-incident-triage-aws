@@ -1,0 +1,140 @@
+{
+    "service": "incident-collector",
+    "event": "incident_report",
+    "generated_at": "2026-12-09T21:15:09.974827+00:00",
+    "alarm": {
+        "name": "orders-queue-backlog",
+        "state": "ALARM",
+        "reason": "Threshold Crossed: 2 datapoints [15.0 (09/12/26 21:13:00), 15.0 (09/12/26 21:12:00)] were greater than the threshold (10.0).",
+        "since": "2026-12-09T21:15:09.072+0000",
+        "description": "More than 10 orders waiting in the queue for 2 minutes"
+    },
+    "queues_now": {
+        "orders": {
+            "waiting": 15,
+            "in_flight": 0
+        },
+        "orders-dlq": {
+            "waiting": 0,
+            "in_flight": 0
+        }
+    },
+    "metrics_last_15_min": {
+        "queue_waiting": {
+            "last": 15.0,
+            "max": 15.0,
+            "minutes_with_data": 8,
+            "values_oldest_to_newest": [
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                15.0,
+                15.0
+            ]
+        },
+        "oldest_order_age_s": {
+            "last": 162.0,
+            "max": 162.0,
+            "minutes_with_data": 8,
+            "values_oldest_to_newest": [
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                108.0,
+                162.0
+            ]
+        },
+        "dlq_waiting": {
+            "last": 0.0,
+            "max": 0.0,
+            "minutes_with_data": 8,
+            "values_oldest_to_newest": [
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0
+            ]
+        },
+        "orders_accepted": {
+            "last": 15.0,
+            "max": 15.0,
+            "minutes_with_data": 1,
+            "values_oldest_to_newest": [
+                15.0
+            ]
+        },
+        "orders_saved": {
+            "last": null,
+            "max": null,
+            "minutes_with_data": 0,
+            "values_oldest_to_newest": []
+        },
+        "orders_failed": {
+            "last": null,
+            "max": null,
+            "minutes_with_data": 0,
+            "values_oldest_to_newest": []
+        },
+        "api_requests": {
+            "last": 0.0,
+            "max": 15.0,
+            "minutes_with_data": 8,
+            "values_oldest_to_newest": [
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                15.0,
+                0.0,
+                0.0,
+                0.0
+            ]
+        },
+        "api_5xx": {
+            "last": null,
+            "max": null,
+            "minutes_with_data": 0,
+            "values_oldest_to_newest": []
+        }
+    },
+    "ecs_services": {
+        "orders-api": {
+            "running": 2,
+            "desired": 2,
+            "pending": 0,
+            "recent_events": [
+                "(service orders-api) has reached a steady state.",
+                "(service orders-api) (deployment ecs-svc/8818509563415440894) deployment completed.",
+                "(service orders-api) registered 1 targets in (target-group arn:aws:elasticloadbalancing:ap-southeast-2:940702769816:targetgroup/orders-api-tg/9756a238027d2948)"
+            ]
+        },
+        "orders-worker": {
+            "running": 0,
+            "desired": 0,
+            "pending": 0,
+            "recent_events": [
+                "(service orders-worker) has reached a steady state.",
+                "(service orders-worker) has stopped 1 running tasks: (task 5a278fea81504a409e3ced0f85403414).",
+                "(service orders-worker) has reached a steady state."
+            ]
+        }
+    },
+    "worker_failures_in_logs": {
+        "matching_lines": 0,
+        "latest_samples": []
+    },
+    "api_errors_in_logs": {
+        "matching_lines": 0,
+        "latest_samples": []
+    }
+}
