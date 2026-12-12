@@ -1,0 +1,96 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# Read-only by default. No AWS credentials are used anywhere in this workflow.
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    name: Unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Worker tests
+        working-directory: worker
+        run: |
+          pip install -r requirements-dev.txt
+          python -m pytest -q
+
+      - name: API tests
+        working-directory: api
+        run: |
+          pip install -r requirements.txt pytest
+          python -m pytest -q
+
+  terraform:
+    name: Terraform checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: hashicorp/setup-terraform@v3
+
+      - name: Format check
+        run: terraform fmt -check -recursive infra
+
+      - name: Validate main stack
+        working-directory: infra
+        run: |
+          terraform init -backend=false
+          terraform validate
+
+      - name: Validate registry stack
+        working-directory: infra/ecr
+        run: |
+          terraform init -backend=false
+          terraform validate
+
+      # Report mode for now: findings are shown but do not fail the build yet
+      - name: Security scan (Checkov)
+        uses: bridgecrewio/checkov-action@v12
+        with:
+          directory: infra
+          framework: terraform
+          soft_fail: true
+
+  images:
+    name: Build and scan ${{ matrix.image }} image
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        image: [api, worker]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build
+        run: docker build -t orders-${{ matrix.image }}:ci ${{ matrix.image }}
+
+      # Report every fixable HIGH or CRITICAL finding (unfixed ones cannot be acted on)
+      - name: Vulnerability report
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: orders-${{ matrix.image }}:ci
+          format: table
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "0"
+
+      # Gate: the build fails if a fixable CRITICAL vulnerability is present
+      - name: Fail on fixable CRITICAL vulnerabilities
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: orders-${{ matrix.image }}:ci
+          format: table
+          severity: CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"

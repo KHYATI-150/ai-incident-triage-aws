@@ -122,10 +122,10 @@ resource "aws_cloudwatch_metric_alarm" "alb_5xx" {
 
 # A container failed its health check
 resource "aws_cloudwatch_metric_alarm" "unhealthy_hosts" {
-  alarm_name          = "orders-api-unhealthy-containers"
-  alarm_description   = "At least one API container is failing health checks"
-  namespace           = "AWS/ApplicationELB"
-  metric_name         = "UnHealthyHostCount"
+  alarm_name        = "orders-api-unhealthy-containers"
+  alarm_description = "At least one API container is failing health checks"
+  namespace         = "AWS/ApplicationELB"
+  metric_name       = "UnHealthyHostCount"
   dimensions = {
     LoadBalancer = aws_lb.api.arn_suffix
     TargetGroup  = aws_lb_target_group.api.arn_suffix

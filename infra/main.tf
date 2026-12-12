@@ -24,15 +24,15 @@ resource "aws_sqs_queue" "orders" {
 
   redrive_policy = jsonencode({
     deadLetterTargetArn = aws_sqs_queue.orders_dlq.arn
-    maxReceiveCount    = 3
+    maxReceiveCount     = 3
   })
 }
 
 # Orders table. Provisioned 5/5 stays inside the always-free allowance.
 resource "aws_dynamodb_table" "orders" {
-  name           = "orders"
-  billing_mode   = "PAY_PER_REQUEST"
-  hash_key       = "orderId"
+  name         = "orders"
+  billing_mode = "PAY_PER_REQUEST"
+  hash_key     = "orderId"
 
   attribute {
     name = "orderId"
