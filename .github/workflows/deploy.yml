@@ -1,0 +1,41 @@
+name: Push images to ECR
+
+# Runs only after the CI workflow succeeded on a push to main
+on:
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
+    branches: [main]
+
+jobs:
+  push:
+    name: Build and push images
+    if: ${{ github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' }}
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write # lets the job request a short-lived identity token from GitHub
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+
+      - name: Get temporary AWS credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ap-southeast-2
+
+      - name: Log in to ECR
+        id: ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: "Build and push (tags are the commit SHA and latest)"
+        env:
+          REGISTRY: ${{ steps.ecr.outputs.registry }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          for svc in api worker; do
+            docker build -t "$REGISTRY/orders-$svc:$SHA" -t "$REGISTRY/orders-$svc:latest" "$svc"
+            docker push --all-tags "$REGISTRY/orders-$svc"
+          done
