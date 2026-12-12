@@ -1,6 +1,37 @@
-# Day 14: when an orders-* alarm fires, EventBridge runs a Lambda that
-# gathers the evidence (queues, metrics, ECS state, error logs) into one report.
-# Sits in the infra folder next to main.tf, ecs.tf, worker.tf and observability.tf.
+# Day 14 + 15: when an orders-* alarm fires, EventBridge runs a Lambda that
+# gathers the evidence (queues, metrics, ECS state, error logs) into one report,
+# asks an AI model for a short diagnosis, and emails the result.
+# Replaces the Day 14 incident.tf in the infra folder.
+
+variable "alert_email" {
+  type        = string
+  description = "Where the AI incident summary is emailed. Set with: export TF_VAR_alert_email=you@example.com"
+}
+
+variable "bedrock_profile_id" {
+  type        = string
+  default     = "au.anthropic.claude-haiku-4-5-20251001-v1:0"
+  description = "Bedrock inference profile (Sydney) used for the triage summary"
+}
+
+data "aws_caller_identity" "current" {}
+
+locals {
+  profile_arn = "arn:aws:bedrock:${local.region}:${data.aws_caller_identity.current.account_id}:inference-profile/${var.bedrock_profile_id}"
+  # the underlying model id is the profile id without the "au." prefix
+  model_arn = "arn:aws:bedrock:*::foundation-model/${replace(var.bedrock_profile_id, "au.", "")}"
+}
+
+# ---------- Email channel ----------
+resource "aws_sns_topic" "incidents" {
+  name = "orders-incidents"
+}
+
+resource "aws_sns_topic_subscription" "email" {
+  topic_arn = aws_sns_topic.incidents.arn
+  protocol  = "email"
+  endpoint  = var.alert_email
+}
 
 data "archive_file" "collector" {
   type        = "zip"
@@ -67,6 +98,27 @@ resource "aws_iam_role_policy" "collector" {
         Effect   = "Allow"
         Action   = ["ecs:DescribeServices"]
         Resource = [aws_ecs_service.api.id, aws_ecs_service.worker.id]
+      },
+      {
+        Sid      = "SendIncidentEmail"
+        Effect   = "Allow"
+        Action   = ["sns:Publish"]
+        Resource = aws_sns_topic.incidents.arn
+      },
+      {
+        Sid      = "UseThisInferenceProfileOnly"
+        Effect   = "Allow"
+        Action   = ["bedrock:InvokeModel"]
+        Resource = local.profile_arn
+      },
+      {
+        Sid      = "UseTheModelOnlyThroughThatProfile"
+        Effect   = "Allow"
+        Action   = ["bedrock:InvokeModel"]
+        Resource = local.model_arn
+        Condition = {
+          StringLike = { "bedrock:InferenceProfileArn" = local.profile_arn }
+        }
       }
     ]
   })
@@ -79,7 +131,7 @@ resource "aws_lambda_function" "collector" {
   handler          = "collector.handler"
   filename         = data.archive_file.collector.output_path
   source_code_hash = data.archive_file.collector.output_base64sha256
-  timeout          = 60
+  timeout          = 90
   memory_size      = 256
 
   environment {
@@ -93,6 +145,8 @@ resource "aws_lambda_function" "collector" {
       QUEUE_NAME       = aws_sqs_queue.orders.name
       DLQ_NAME         = aws_sqs_queue.orders_dlq.name
       LB_DIMENSION     = aws_lb.api.arn_suffix
+      MODEL_ID         = var.bedrock_profile_id
+      TOPIC_ARN        = aws_sns_topic.incidents.arn
     }
   }
 

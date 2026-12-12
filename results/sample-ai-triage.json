@@ -1,0 +1,16 @@
+{
+    "service": "incident-collector",
+    "event": "incident_triage",
+    "alarm": "orders-oldest-message-age",
+    "triage": {
+        "text": "SUMMARY: Orders are accumulating in the queue because the worker service has zero running tasks.\n\nLIKELY CAUSE: The orders-worker service has desired count 0 and 0 running tasks, so no messages are being processed. The evidence shows \"orders-worker\" with \"running\": 0 and \"desired\": 0, while 15 orders wait in the queue with the oldest at 123 seconds.\n\nNEXT STEP: Scale the worker back to 1 task using: aws ecs update-service --cluster orders-cluster --service orders-worker --desired-count 1\n\nCONFIDENCE: high, because the runbook directly addresses this scenario and the metrics confirm zero worker capacity with pending orders.",
+        "model": "au.anthropic.claude-haiku-4-5-20251001-v1:0",
+        "input_tokens": 1489,
+        "output_tokens": 157,
+        "seconds": 1.55
+    },
+    "notification": {
+        "sent": true
+    },
+    "seconds_from_alarm_to_summary": 2.2
+}

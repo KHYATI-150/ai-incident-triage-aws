@@ -1,0 +1,1 @@
+{"detail":{"alarmName":"orders-queue-backlog","state":{"value":"ALARM","reason":"Manual test event","timestamp":"2026-12-10T00:00:00Z"},"configuration":{"description":"More than 10 orders waiting in the queue for 2 minutes"}}}
