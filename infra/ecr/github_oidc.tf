@@ -7,6 +7,26 @@ variable "github_repo" {
   description = "GitHub repository (owner/name, exact capitalisation) allowed to assume the role"
 }
 
+# GitHub gives repositories created since July 2026 an "immutable" subject that includes
+# numeric IDs: repo:OWNER@OWNER_ID/REPO@REPO_ID:ref:refs/heads/main
+# We trust that exact subject (and the older name-only form), and nothing else.
+variable "github_owner_id" {
+  type        = string
+  description = "Numeric GitHub ID of the repository owner"
+}
+
+variable "github_repo_id" {
+  type        = string
+  description = "Numeric GitHub ID of the repository"
+}
+
+locals {
+  github_owner  = split("/", var.github_repo)[0]
+  github_name   = split("/", var.github_repo)[1]
+  sub_name_only = "repo:${var.github_repo}:ref:refs/heads/main"
+  sub_immutable = "repo:${local.github_owner}@${var.github_owner_id}/${local.github_name}@${var.github_repo_id}:ref:refs/heads/main"
+}
+
 resource "aws_iam_openid_connect_provider" "github" {
   url             = "https://token.actions.githubusercontent.com"
   client_id_list  = ["sts.amazonaws.com"]
@@ -32,7 +52,7 @@ data "aws_iam_policy_document" "github_trust" {
     condition {
       test     = "StringEquals"
       variable = "token.actions.githubusercontent.com:sub"
-      values   = ["repo:${var.github_repo}:ref:refs/heads/main"]
+      values   = [local.sub_immutable, local.sub_name_only]
     }
   }
 }
@@ -64,6 +84,8 @@ resource "aws_iam_role_policy" "github_ecr_push" {
           "ecr:UploadLayerPart",
           "ecr:CompleteLayerUpload",
           "ecr:PutImage",
+          "ecr:BatchGetImage",
+          "ecr:GetDownloadUrlForLayer",
           "ecr:DescribeImages",
           "ecr:DescribeImageScanFindings"
         ]
