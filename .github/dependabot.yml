@@ -1,0 +1,8 @@
+# Keeps the pinned GitHub Actions up to date: Dependabot opens a pull request
+# when a newer version exists, so pins never silently go stale.
+version: 2
+updates:
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
