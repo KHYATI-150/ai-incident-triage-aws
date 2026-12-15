@@ -23,7 +23,7 @@ All load tests ran against the deployed stack (ECS Fargate behind an ALB in `ap-
 |---|---|---|---|---|
 | Baseline | ~10 req/s for 30 s | 300 of 300 | 0 | 0.38 / 0.45 / 0.88 s |
 | 10x spike | 98.6 req/s for 60 s | 5,967 of 5,967 | 0 | 0.42 / 0.58 / 0.68 s |
-| Container stopped mid-traffic | 29.8 req/s for 60 s | 1,800 of 1,800 | 0 | 0.37 / 0.44 / 0.57 s |
+| Sustained traffic | 29.8 req/s for 60 s | 1,800 of 1,800 | 0 | 0.37 / 0.44 / 0.57 s |
 
 - **Zero orders lost.** After the baseline and spike runs, DynamoDB held 6,267 orders: exactly 300 + 5,967. The queue and the dead-letter queue were both empty afterwards.
 - **The queue absorbed the spike.** Queue depth peaked at about 1,170 waiting orders and drained as the worker caught up. Container CPU peaked at about 29%, so there was spare capacity.
@@ -51,7 +51,7 @@ zero worker capacity with pending orders.
 
 ![AI triage email](docs/ai-triage-email.png)
 
-Timing: The email arrived about two minutes after the metric datapoint that tripped the alarm (23:56 to 23:58 on 11 December). Most of that is CloudWatch's own evaluation and email delivery. I did not time a manual diagnosis, so I make no speed comparison. This was a single run on an incident I staged myself.. This was a single run on an incident I staged myself, so I already knew the cause; treat it as indicative, not a benchmark.
+Timing: The email arrived about two minutes after the metric datapoint that tripped the alarm (23:56 to 23:58 on 11 December). Most of that is CloudWatch's own evaluation and email delivery. I did not time a manual diagnosis, so I make no speed comparison. This was a single run on an incident I staged myself, so I already knew the cause; treat it as indicative, not a benchmark.
 
 **Design choices.** The model is told to use only the evidence, say so when the cause isn't visible, and keep to a fixed format. Log text is treated as untrusted input (wrapped in tags, with an instruction to ignore any instructions inside it) because logs can contain user-supplied data. The Lambda can call exactly one model through one inference profile and publish to one topic.
 
@@ -60,11 +60,11 @@ Timing: The email arrived about two minutes after the metric datapoint that trip
 - **No stored cloud keys in CI.** GitHub OIDC role, trusted only for this repository's `main` branch (GitHub's immutable repository identity). 
 - **Network.** The load balancer accepts traffic only from my own IP; containers accept traffic only from the load balancer; the worker accepts no inbound traffic at all.
 - **Pinned third-party actions.** Every third-party action is pinned to a full commit ID, with Dependabot proposing updates. I originally pinned a tag that its maintainers later removed while responding to a supply-chain attack, which is why.
-- **Image scanning.** Trivy runs in CI and fails the build on a fixable CRITICAL vulnerability; ECR also scans on push. Before patching the operating system layer in the Dockerfiles, the images had 13 high, 7 medium and 1 low finding. After: [FILL IN: counts]. Remaining findings: [FILL IN: for example, no fix published yet].
+- **Image scanning.** Trivy runs in CI and fails the build on a fixable CRITICAL vulnerability; ECR also scans on push. Before patching the operating system layer in the Dockerfiles, the API image had 13 high, 7 medium and 1 low finding. After (ECR scan of the rebuilt API image): 5 high, 2 medium, 0 low. Remaining findings: Trivy reports no HIGH or CRITICAL issues that have a published fix, so what remains is waiting on upstream patches and will be picked up by the next base-image rebuild..
 - **Checkov** reports on the Terraform in CI (report mode). Known gaps I accepted for a short-lived demo environment, and what production would add: HTTPS with a certificate on the load balancer, KMS keys with rotation for queues, tables and logs, DynamoDB point-in-time recovery, longer log retention, access logs and deletion protection on the load balancer, a private network with VPC endpoints instead of public IPs, remote Terraform state with locking, and a code-signing and dead-letter configuration for the Lambda.
 
 ## Cost and operations
-The stack is created for a test session and destroyed afterwards (`terraform destroy`), so nothing runs between sessions. Only the container registries and the GitHub OIDC role persist. The account is on the AWS Free plan (credits). Credits used across the whole project: [FILL IN: dollars].
+The stack is created for a test session and destroyed afterwards (`terraform destroy`), so nothing runs between sessions. Only the container registries and the GitHub OIDC role persist. The account is on the AWS Free plan (credits).
 
 ## Deploy it
 Requires Terraform, the AWS CLI, Docker and an AWS account. All commands run from the repository root.
